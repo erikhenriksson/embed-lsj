@@ -17,6 +17,8 @@ Usage:
 
 import argparse
 import csv
+import os
+import sys
 import time
 from pathlib import Path
 
@@ -82,17 +84,27 @@ def main():
                         help="download the model into the HF cache and exit")
     args = parser.parse_args()
 
+    cache = os.environ.get("HF_HOME", "~/.cache/huggingface")
+
     if args.fetch_only:
+        os.environ.pop("HF_HUB_OFFLINE", None)
         AutoTokenizer.from_pretrained(args.model)
         AutoModel.from_pretrained(args.model)
-        print(f"cached {args.model}")
+        print(f"cached {args.model} in {cache}")
         return
 
     device = pick_device()
     print(f"{args.model} on {device}", flush=True)
 
-    tokenizer = AutoTokenizer.from_pretrained(args.model)
-    model = AutoModel.from_pretrained(args.model).to(device).eval()
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(args.model)
+        model = AutoModel.from_pretrained(args.model).to(device).eval()
+    except OSError:
+        sys.exit(f"\n{args.model} is not cached in {cache}.\n"
+                 f"On a login node, with the SAME HF_HOME set, run:\n"
+                 f"    export HF_HOME={cache}\n"
+                 f"    python src/embed.py --fetch-only\n")
+
     if device == "cuda":
         model = model.half()
 
