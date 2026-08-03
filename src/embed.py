@@ -79,6 +79,10 @@ def embed_csv(path, tokenizer, model, device, batch_size):
 
 
 def main():
+    # Printed once torch and transformers are in: their first import inside the
+    # LUMI container is slow, and this marks where a hang actually happened.
+    print("imports done", flush=True)
+
     parser = argparse.ArgumentParser()
     parser.add_argument("csvs", nargs="*", default=["out/full.csv", "out/split.csv"])
     parser.add_argument("--model", default=MODEL_DIR)
@@ -94,9 +98,16 @@ def main():
         print(f"\ndownloaded {MODEL_ID} -> {MODEL_DIR}/")
         return
 
+    # Check the inputs before loading the model, so mistakes surface instantly.
     if not Path(args.model).is_dir():
         sys.exit(f"\nNo model at {args.model}/\n"
                  f"On a login node, run:  python src/embed.py --download\n")
+
+    missing = [p for p in args.csvs if not Path(p).is_file()]
+    if missing:
+        sys.exit(f"\nMissing input: {', '.join(missing)}\n"
+                 f"Run:  python src/extract.py\n"
+                 f"(which first needs data/raw/LSJ_GreekUnicode -- see the README)\n")
 
     device = pick_device()
     print(f"{args.model} on {device}", flush=True)

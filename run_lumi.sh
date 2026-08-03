@@ -21,6 +21,11 @@ set -euo pipefail
 
 export TOKENIZERS_PARALLELISM=false
 
+# Ignore ~/.local/lib/python3.11/site-packages. Anything pip-installed there
+# with --user is visible inside the container and can shadow or conflict with
+# the container's own torch, which shows up as a very slow or hung import.
+export PYTHONNOUSERSITE=1
+
 # sbatch sets SLURM_SUBMIT_DIR; fall back to the script's own directory so this
 # still works if you run it directly.
 cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")}"
