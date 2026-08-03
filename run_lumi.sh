@@ -24,7 +24,9 @@ export HF_HOME=/scratch/project_462001491/$USER/hf
 export HF_HUB_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false
 
-cd "$SLURM_SUBMIT_DIR"
+# sbatch sets SLURM_SUBMIT_DIR; fall back to the script's own directory so this
+# still works if you run it directly.
+cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")}"
 
 # Check the available version with:
 #   module use /appl/local/csc/modulefiles && module avail pytorch

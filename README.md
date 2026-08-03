@@ -49,6 +49,7 @@ only the encode needs a GPU.
 
 ```bash
 # login node
+module use /appl/local/csc/modulefiles && module load pytorch
 export HF_HOME=/scratch/project_462001491/$USER/hf
 git clone --depth 1 https://github.com/gcelano/LSJ_GreekUnicode.git data/raw/LSJ_GreekUnicode
 python src/extract.py
@@ -58,8 +59,12 @@ python src/embed.py --fetch-only
 sbatch run_lumi.sh
 ```
 
-`device()` in `embed.py` returns `cuda` on LUMI — ROCm uses the same torch API,
-so the MI250 needs no special handling.
+No venv needed: `extract.py` is pure standard library, and `embed.py` uses only
+torch and transformers, both of which are in the module. Never `pip install
+torch` on LUMI — you would get the CUDA build, which cannot drive an MI250.
+
+`pick_device()` returns `cuda` on LUMI: ROCm uses the same torch API, so the
+MI250 needs no special handling.
 
 ## Notes on the data
 

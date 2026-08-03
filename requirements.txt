@@ -1,2 +1,4 @@
-numpy
-sentence-transformers
+# torch and transformers come from the LUMI pytorch module -- do NOT pip
+# install torch there, it would fetch the CUDA build and break on MI250.
+torch
+transformers
