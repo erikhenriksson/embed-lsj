@@ -10,14 +10,16 @@ cosine similarity between two rows is just their dot product.
 
 Needs only torch + transformers -- both are in the LUMI pytorch module.
 
+The model is downloaded once into models/ and then loaded from that folder, so
+the compute node never needs network access or a HuggingFace cache.
+
 Usage:
+    python src/embed.py --download            # login node, once
     python src/embed.py out/full.csv out/split.csv
-    python src/embed.py --fetch-only          # login node: cache the model
 """
 
 import argparse
 import csv
-import os
 import sys
 import time
 from pathlib import Path
@@ -25,7 +27,8 @@ from pathlib import Path
 import torch
 from transformers import AutoModel, AutoTokenizer
 
-MODEL = "BAAI/bge-small-en-v1.5"
+MODEL_ID = "BAAI/bge-small-en-v1.5"   # what to download
+MODEL_DIR = "models/bge-small-en-v1.5"  # where it lives afterwards
 
 csv.field_size_limit(10_000_000)
 
@@ -78,33 +81,28 @@ def embed_csv(path, tokenizer, model, device, batch_size):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("csvs", nargs="*", default=["out/full.csv", "out/split.csv"])
-    parser.add_argument("--model", default=MODEL)
+    parser.add_argument("--model", default=MODEL_DIR)
     parser.add_argument("--batch-size", type=int, default=256)
-    parser.add_argument("--fetch-only", action="store_true",
-                        help="download the model into the HF cache and exit")
+    parser.add_argument("--download", action="store_true",
+                        help=f"download {MODEL_ID} into {MODEL_DIR} and exit")
     args = parser.parse_args()
 
-    cache = os.environ.get("HF_HOME", "~/.cache/huggingface")
+    if args.download:
+        from huggingface_hub import snapshot_download
 
-    if args.fetch_only:
-        os.environ.pop("HF_HUB_OFFLINE", None)
-        AutoTokenizer.from_pretrained(args.model)
-        AutoModel.from_pretrained(args.model)
-        print(f"cached {args.model} in {cache}")
+        snapshot_download(MODEL_ID, local_dir=MODEL_DIR)
+        print(f"\ndownloaded {MODEL_ID} -> {MODEL_DIR}/")
         return
+
+    if not Path(args.model).is_dir():
+        sys.exit(f"\nNo model at {args.model}/\n"
+                 f"On a login node, run:  python src/embed.py --download\n")
 
     device = pick_device()
     print(f"{args.model} on {device}", flush=True)
 
-    try:
-        tokenizer = AutoTokenizer.from_pretrained(args.model)
-        model = AutoModel.from_pretrained(args.model).to(device).eval()
-    except OSError:
-        sys.exit(f"\n{args.model} is not cached in {cache}.\n"
-                 f"On a login node, with the SAME HF_HOME set, run:\n"
-                 f"    export HF_HOME={cache}\n"
-                 f"    python src/embed.py --fetch-only\n")
-
+    tokenizer = AutoTokenizer.from_pretrained(args.model)
+    model = AutoModel.from_pretrained(args.model).to(device).eval()
     if device == "cuda":
         model = model.half()
 

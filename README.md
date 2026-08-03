@@ -38,6 +38,7 @@ git clone --depth 1 https://github.com/gcelano/LSJ_GreekUnicode.git \
     data/raw/LSJ_GreekUnicode      # ~254 MB of TEI XML
 
 python src/extract.py              # ~6 s  -> out/full.csv, out/split.csv
+python src/embed.py --download     # once  -> models/
 python src/embed.py                # GPU   -> out/*_embedded.csv
 ```
 
@@ -50,14 +51,16 @@ only the encode needs a GPU.
 ```bash
 # login node
 module use /appl/local/csc/modulefiles && module load pytorch
-export HF_HOME=/scratch/project_462001491/$USER/hf
 git clone --depth 1 https://github.com/gcelano/LSJ_GreekUnicode.git data/raw/LSJ_GreekUnicode
-python src/extract.py
-python src/embed.py --fetch-only
+python src/extract.py          # -> out/full.csv, out/split.csv
+python src/embed.py --download # -> models/bge-small-en-v1.5/
 
 # batch
 sbatch run_lumi.sh
 ```
+
+The model is downloaded into `models/` and loaded from that folder by path, so
+the compute node needs no network and no HuggingFace cache.
 
 No venv needed: `extract.py` is pure standard library, and `embed.py` uses only
 torch and transformers, both of which are in the module. Never `pip install
